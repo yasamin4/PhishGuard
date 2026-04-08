@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PhishGuard</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 40px;
+      background: #f7f7f7;
+      color: #222;
+    }
+
+    h1 {
+      margin-bottom: 10px;
+    }
+
+    .box {
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+
+    textarea {
+      width: 100%;
+      height: 180px;
+      margin-top: 10px;
+      padding: 10px;
+      font-size: 14px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+    }
+
+    button {
+      margin-top: 12px;
+      padding: 10px 18px;
+      border: none;
+      border-radius: 6px;
+      background: #2563eb;
+      color: white;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    button:hover {
+      background: #1d4ed8;
+    }
+
+    input[type="file"] {
+      margin-top: 10px;
+    }
+
+    .result-card {
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 18px;
+      margin-top: 12px;
+    }
+
+    .result-row {
+      margin-bottom: 12px;
+    }
+
+    .label {
+      font-weight: bold;
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    .verdict-badge {
+      display: inline-block;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-weight: bold;
+      color: white;
+    }
+
+    .safe {
+      background: #16a34a;
+    }
+
+    .suspicious {
+      background: #f59e0b;
+    }
+
+    .malicious {
+      background: #dc2626;
+    }
+
+    ul {
+      margin: 6px 0 0 20px;
+    }
+
+    .muted {
+      color: #666;
+    }
+
+    .mono {
+      font-family: monospace;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <h1>PhishGuard</h1>
+  <p>Email phishing analyzer for pasted text or .eml file uploads.</p>
+
+  <div class="box">
+    <h2>Analyze pasted email text</h2>
+    <textarea id="emailText" placeholder="Paste suspicious email text here..."></textarea>
+    <br>
+    <button onclick="analyzeText()">Analyze Text</button>
+  </div>
+
+  <div class="box">
+    <h2>Analyze .eml file</h2>
+    <input type="file" id="emailFile" accept=".eml">
+    <br>
+    <button onclick="analyzeFile()">Analyze File</button>
+  </div>
+
+  <div class="box">
+    <h2>Result</h2>
+    <div id="resultBox" class="muted">No analysis yet.</div>
+  </div>
+
+  <script>
+    function renderList(items) {
+      if (!items || items.length === 0) {
+        return "<span class='muted'>None</span>";
+      }
+      return `<ul>${items.map(item => `<li class="mono">${item}</li>`).join("")}</ul>`;
+    }
+
+    function getVerdictClass(verdict) {
+      if (!verdict) return "";
+      const v = verdict.toLowerCase();
+      if (v === "safe") return "safe";
+      if (v === "suspicious") return "suspicious";
+      if (v === "malicious") return "malicious";
+      return "";
+    }
+
+    function renderResult(data) {
+      const verdictClass = getVerdictClass(data.verdict);
+
+      return `
+        <div class="result-card">
+          <div class="result-row">
+            <span class="label">Verdict</span>
+            <span class="verdict-badge ${verdictClass}">${data.verdict || "Unknown"}</span>
+          </div>
+
+          <div class="result-row">
+            <span class="label">Score</span>
+            <div>${data.score ?? 0}</div>
+          </div>
+
+          <div class="result-row">
+            <span class="label">Subject</span>
+            <div>${data.subject && data.subject.trim() ? data.subject : "<span class='muted'>No subject detected</span>"}</div>
+          </div>
+
+          <div class="result-row">
+            <span class="label">Reasons</span>
+            ${renderList(data.reasons)}
+          </div>
+
+          <div class="result-row">
+            <span class="label">URLs Found</span>
+            ${renderList(data.urls)}
+          </div>
+
+          <div class="result-row">
+            <span class="label">Domains Found</span>
+            ${renderList(data.domains)}
+          </div>
+
+          <div class="result-row">
+            <span class="label">IPs Found</span>
+            ${renderList(data.ips)}
+          </div>
+
+          <div class="result-row">
+            <span class="label">Emails Found</span>
+            ${renderList(data.emails)}
+          </div>
+        </div>
+      `;
+    }
+
+    async function analyzeText() {
+      const emailText = document.getElementById("emailText").value;
+
+      const formData = new FormData();
+      formData.append("email_text", emailText);
+
+      const response = await fetch("/analyze-text", {
+        method: "POST",
+        body: formData
+      });
+
+      const data = await response.json();
+      document.getElementById("resultBox").innerHTML = renderResult(data);
+    }
+
+    async function analyzeFile() {
+      const fileInput = document.getElementById("emailFile");
+
+      if (!fileInput.files.length) {
+        alert("Please choose a file first.");
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append("email_file", fileInput.files[0]);
+
+      const response = await fetch("/analyze-file", {
+        method: "POST",
+        body: formData
+      });
+
+      const data = await response.json();
+      document.getElementById("resultBox").innerHTML = renderResult(data);
+    }
+  </script>
+</body>
+</html>
